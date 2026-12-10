@@ -1,0 +1,29 @@
+CMake Error at C:/Espressif/tools/cmake/3.30.2/share/cmake-3.30/Modules/CMakeTestCCompiler.cmake:67 (message):
+  The C compiler
+
+    "C:/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc.exe"
+
+  is not able to compile a simple test program.
+
+  It fails with the following output:
+
+    Change Dir: 'C:/Users/devil/OneDrive/文件/PlatformIO/Projects/zectrix-note4/build/CMakeFiles/CMakeScratch/TryCompile-113usd'
+    
+    Run Build Command(s): C:/Espressif/tools/ninja/1.12.1/ninja.exe -v cmTC_bbb08
+    [1/2] C:\Espressif\tools\xtensa-esp-elf\esp-14.2.0_20241119\xtensa-esp-elf\bin\xtensa-esp32s3-elf-gcc.exe   -mlongcalls  -fno-builtin-memcpy -fno-builtin-memset -fno-builtin-bzero -fno-builtin-stpcpy -fno-builtin-strncpy -o CMakeFiles\cmTC_bbb08.dir\testCCompiler.c.obj -c C:\Users\devil\OneDrive\?辣\PlatformIO\Projects\zectrix-note4\build\CMakeFiles\CMakeScratch\TryCompile-113usd\testCCompiler.c
+    FAILED: CMakeFiles/cmTC_bbb08.dir/testCCompiler.c.obj 
+    C:\Espressif\tools\xtensa-esp-elf\esp-14.2.0_20241119\xtensa-esp-elf\bin\xtensa-esp32s3-elf-gcc.exe   -mlongcalls  -fno-builtin-memcpy -fno-builtin-memset -fno-builtin-bzero -fno-builtin-stpcpy -fno-builtin-strncpy -o CMakeFiles\cmTC_bbb08.dir\testCCompiler.c.obj -c C:\Users\devil\OneDrive\?辣\PlatformIO\Projects\zectrix-note4\build\CMakeFiles\CMakeScratch\TryCompile-113usd\testCCompiler.c
+    xtensa-esp-elf-gcc.exe: fatal error: cannot execute 'cc1': CreateProcess: No such file or directory
+    compilation terminated.
+    ninja: build stopped: subcommand failed.
+    
+    
+
+  
+
+  CMake will not be able to correctly generate this project.
+Call Stack (most recent call first):
+  C:/esp/v5.4.2/esp-idf/tools/cmake/project.cmake:571 (__project)
+  CMakeLists.txt:4 (project)
+
+

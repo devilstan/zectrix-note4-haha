@@ -1,0 +1,32 @@
+Traceback (most recent call last):
+  File "C:\esp\v5.4.2\esp-idf\tools\kconfig_new\prepare_kconfig_files.py", line 102, in <module>
+    main()
+  File "C:\esp\v5.4.2\esp-idf\tools\kconfig_new\prepare_kconfig_files.py", line 94, in main
+    env.update(json.load(args.env_file))
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Espressif\tools\python\Lib\json\__init__.py", line 293, in load
+    return loads(fp.read(),
+                 ^^^^^^^^^
+UnicodeDecodeError: 'cp950' codec can't decode byte 0xe6 in position 4042: illegal multibyte sequence
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Espressif\tools\python\v5.4.2\venv\Lib\site-packages\kconfgen\__main__.py", line 18, in <module>
+    main()
+  File "C:\Espressif\tools\python\v5.4.2\venv\Lib\site-packages\kconfgen\core.py", line 643, in main
+    env = json.load(args.env_file)
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Espressif\tools\python\Lib\json\__init__.py", line 293, in load
+    return loads(fp.read(),
+                 ^^^^^^^^^
+UnicodeDecodeError: 'cp950' codec can't decode byte 0xe6 in position 4042: illegal multibyte sequence
+CMake Error at C:/esp/v5.4.2/esp-idf/tools/cmake/kconfig.cmake:209 (message):
+  Failed to run kconfgen
+  (C:/Espressif/tools/python/v5.4.2/venv/Scripts/python.exe;-m;kconfgen;--list-separator=semicolon;--kconfig;C:/esp/v5.4.2/esp-idf/Kconfig;--sdkconfig-rename;C:/esp/v5.4.2/esp-idf/sdkconfig.rename;--config;C:/Users/devil/OneDrive/文件/PlatformIO/Projects/zectrix-note4/sdkconfig;--defaults;C:/Users/devil/OneDrive/文件/PlatformIO/Projects/zectrix-note4/sdkconfig.defaults;--env-file;C:/Users/devil/OneDrive/文件/PlatformIO/Projects/zectrix-note4/build/config.env).
+  Error 1
+Call Stack (most recent call first):
+  C:/esp/v5.4.2/esp-idf/tools/cmake/build.cmake:691 (__kconfig_generate_config)
+  C:/esp/v5.4.2/esp-idf/tools/cmake/project.cmake:718 (idf_build_process)
+  CMakeLists.txt:4 (project)
+
+
