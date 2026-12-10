@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_sleep.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -18,6 +19,7 @@
 #include "zectrix_demo_ui.h"
 #include "zectrix_epd.h"
 #include "zectrix_self_test.h"
+#include "zectrix_wifi_setup.h"
 
 extern "C" {
 extern const uint8_t kLighthouse1bppStart[]
@@ -86,6 +88,34 @@ public:
         ui_.SetEpd(epd_);
         ESP_ERROR_CHECK(ui_.ShowSplash());
         Wait(pdMS_TO_TICKS(1500), false);
+
+        bool wifi_connected = false;
+        char setup_ssid[33] = {};
+        const esp_err_t wifi_error = zectrix_wifi_setup_start(
+            &wifi_connected, setup_ssid, sizeof(setup_ssid));
+        if (wifi_error != ESP_OK) {
+            ESP_LOGE(kTag, "Wi-Fi startup failed: %s",
+                     esp_err_to_name(wifi_error));
+        } else if (!wifi_connected) {
+            static constexpr const char* kSetupItems[] = {
+                "SSID: %s", "PASS: zectrix-setup", "URL: 192.168.4.1"};
+            char ssid_line[40] = {};
+            std::snprintf(ssid_line, sizeof(ssid_line), "SSID: %s", setup_ssid);
+            const char* setup_items[] = {
+                ssid_line, kSetupItems[1], kSetupItems[2]};
+            size_t selected = 0;
+            ESP_ERROR_CHECK(ui_.ShowMenu(
+                "WI-FI SETUP", setup_items, std::size(setup_items), selected,
+                "Waiting for phone to join", true));
+            while (!zectrix_wifi_setup_phone_connected()) {
+                ZectrixButtonEvent event;
+                if (board_.WaitButton(&event, pdMS_TO_TICKS(250)) &&
+                    event.button == ZectrixButton::kDown &&
+                    event.action == ZectrixButtonAction::kLongPress) {
+                    Shutdown();
+                }
+            }
+        }
 
         while (true) {
             const ControlResult result = RunHome();
@@ -159,7 +189,7 @@ private:
     ControlResult RunHome() {
         static constexpr const char* kItems[] = {
             "AUTO SHOWCASE", "DISPLAY GALLERY", "HARDWARE TESTS",
-            "DEVICE INFO", "ABOUT & LICENSE"};
+            "DEVICE INFO", "ABOUT & LICENSE", "CLEAR WI-FI SETUP"};
         size_t selected = 0;
         while (true) {
             const ControlResult menu = RunMenu(
@@ -193,6 +223,33 @@ private:
                 ESP_ERROR_CHECK(ui_.ShowAbout());
                 const ControlResult result = Wait(portMAX_DELAY, false);
                 if (result == ControlResult::kShutdown) return result;
+            } else if (selected == 5) {
+                static constexpr const char* kConfirmItems[] = {
+                    "CANCEL", "CLEAR AND RESTART"};
+                size_t confirm_selected = 0;
+                const ControlResult confirm = RunMenu(
+                    "CLEAR WI-FI SETTINGS", kConfirmItems,
+                    std::size(kConfirmItems), "", &confirm_selected);
+                if (confirm == ControlResult::kShutdown) return confirm;
+                if (confirm == ControlResult::kSelected &&
+                    confirm_selected == 1) {
+                    const esp_err_t clear_error =
+                        zectrix_wifi_setup_clear_credentials();
+                    if (clear_error != ESP_OK) {
+                        ESP_LOGE(kTag, "Could not clear Wi-Fi settings: %s",
+                                 esp_err_to_name(clear_error));
+                        ESP_ERROR_CHECK(ui_.ShowMenu(
+                            "WI-FI CLEAR FAILED", kConfirmItems,
+                            std::size(kConfirmItems), 0,
+                            "Try again or hold OK to back", true));
+                        const ControlResult pause = Wait(
+                            pdMS_TO_TICKS(2500), true);
+                        if (pause == ControlResult::kShutdown) return pause;
+                    } else {
+                        ESP_LOGI(kTag, "Wi-Fi credentials cleared; restarting");
+                        esp_restart();
+                    }
+                }
             }
         }
     }
