@@ -1,0 +1,2 @@
+#pragma once
+#define ZECTRIX_EPD_4BPP_FRAME_BYTES 60000

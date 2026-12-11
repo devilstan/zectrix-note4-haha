@@ -81,3 +81,43 @@ before a successful full 1bpp base refresh.
 
 This is expected. USB keeps the rail powered; the demo clears the panel and
 enters deep sleep. Disconnect USB to validate battery-latch shutdown.
+
+## Upload an image
+
+Flash the complete project, including its updated partition table, before using
+this feature. In the home menu select **UPLOAD IMAGE**. If the device is waiting
+for Wi-Fi setup, hold OK to skip it and reach the home menu.
+
+1. Scan the Wi-Fi QR code with the phone's camera and confirm joining the
+   network. Alternatively, connect to the displayed `ZECTRIX-XXXX` network
+   using the password shown. A new password is generated for each session.
+2. Tap the device's NFC tag to open the upload URL, or open
+   `http://192.168.4.1/` in the phone browser. NFC does not join Wi-Fi
+   automatically; the phone may warn that this network has no internet.
+3. Select an image, check its preview and choose **上傳並顯示**. The browser
+   fits it to 400 × 300 with white margins and converts it to 16 gray levels.
+   Keep the page open until it confirms that saving and display have finished.
+4. Hold OK on the device to stop the upload hotspot and return. The NFC tag
+   retains the upload URL, replacing its prior contents. If NFC is unavailable,
+   use the URL manually.
+
+The latest image is retained across restarts; choose **SAVED IMAGE** to display
+it again. The dedicated image partition uses two slots so an interrupted write
+does not replace the previous valid image. Erasing flash deletes saved images.
+The upload page uses local HTTP, not encrypted HTTPS; use it only in a trusted
+environment and do not share the temporary hotspot password. Upload requests
+are accepted only through the device hotspot, not its station connection.
+
+## Image storage regression test
+
+With a native C++17 compiler, run this from the repository root:
+
+```bash
+c++ -std=c++17 -I tests/image_store -I main main/image_store.cc \
+    tests/image_store/image_store_test.cc -o image_store_test
+./image_store_test
+```
+
+An exit status of zero means the simulated flash tests passed. They cover
+interrupted writes, corruption fallback and I/O errors; they do not replace
+testing on the device.

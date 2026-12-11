@@ -15,9 +15,11 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "image_store.h"
 #include "zectrix_board.h"
 #include "zectrix_demo_ui.h"
 #include "zectrix_epd.h"
+#include "zectrix_nfc.h"
 #include "zectrix_self_test.h"
 #include "zectrix_wifi_setup.h"
 
@@ -106,13 +108,18 @@ public:
             size_t selected = 0;
             ESP_ERROR_CHECK(ui_.ShowMenu(
                 "WI-FI SETUP", setup_items, std::size(setup_items), selected,
-                "Waiting for phone to join", true));
+                "Hold OK Skip  Hold DOWN Off", true));
             while (!zectrix_wifi_setup_phone_connected()) {
                 ZectrixButtonEvent event;
-                if (board_.WaitButton(&event, pdMS_TO_TICKS(250)) &&
-                    event.button == ZectrixButton::kDown &&
-                    event.action == ZectrixButtonAction::kLongPress) {
-                    Shutdown();
+                if (board_.WaitButton(&event, pdMS_TO_TICKS(250))) {
+                    if (event.button == ZectrixButton::kDown &&
+                        event.action == ZectrixButtonAction::kLongPress) {
+                        Shutdown();
+                    }
+                    if (event.button == ZectrixButton::kOk &&
+                        event.action == ZectrixButtonAction::kLongPress) {
+                        break;
+                    }
                 }
             }
         }
@@ -189,7 +196,8 @@ private:
     ControlResult RunHome() {
         static constexpr const char* kItems[] = {
             "AUTO SHOWCASE", "DISPLAY GALLERY", "HARDWARE TESTS",
-            "DEVICE INFO", "ABOUT & LICENSE", "CLEAR WI-FI SETUP"};
+            "DEVICE INFO", "ABOUT & LICENSE", "CLEAR WI-FI SETUP",
+            "UPLOAD IMAGE", "SAVED IMAGE"};
         size_t selected = 0;
         while (true) {
             const ControlResult menu = RunMenu(
@@ -250,8 +258,120 @@ private:
                         esp_restart();
                     }
                 }
+            } else if (selected == 6) {
+                if (RunImageUpload() == ControlResult::kShutdown) {
+                    return ControlResult::kShutdown;
+                }
+            } else if (selected == 7) {
+                if (RunSavedImage() == ControlResult::kShutdown) {
+                    return ControlResult::kShutdown;
+                }
             }
         }
+    }
+
+    esp_err_t ShowGrayImage(const uint8_t* image) {
+        esp_err_t error = ui_.ClearDisplay();
+        if (error == ESP_OK) error = zectrix_epd_power_on(epd_);
+        if (error == ESP_OK) {
+            error = zectrix_epd_refresh_full_4bpp(
+                epd_, image, ZECTRIX_EPD_4BPP_FRAME_BYTES);
+        }
+        const esp_err_t off = zectrix_epd_power_off(epd_);
+        return error == ESP_OK ? off : error;
+    }
+
+    void ShowImageError(const char* title, esp_err_t error) {
+        ESP_LOGE(kTag, "%s: %s", title, esp_err_to_name(error));
+        const char* items[] = {esp_err_to_name(error)};
+        const esp_err_t ui_error = ui_.ShowMenu(
+            title, items, std::size(items), 0, "Hold OK Back  Hold DOWN Off", true);
+        if (ui_error != ESP_OK) {
+            ESP_LOGE(kTag, "image error display failed: %s",
+                     esp_err_to_name(ui_error));
+        }
+    }
+
+    void ProcessImageUpload() {
+        uint8_t* image = nullptr;
+        if (!zectrix_wifi_image_take(&image)) return;
+        esp_err_t error = SaveImage(image, ZECTRIX_EPD_4BPP_FRAME_BYTES);
+        if (error == ESP_OK) error = ShowGrayImage(image);
+        heap_caps_free(image);
+        zectrix_wifi_image_complete(error);
+        if (error != ESP_OK) ShowImageError("IMAGE UPLOAD FAILED", error);
+    }
+
+    ControlResult RunImageUpload() {
+        char ssid[33] = {};
+        char password[17] = {};
+        esp_err_t error = zectrix_wifi_image_start(
+            ssid, sizeof(ssid), password, sizeof(password));
+        if (error != ESP_OK) {
+            ShowImageError("UPLOAD START FAILED", error);
+            return Wait(portMAX_DELAY, false);
+        }
+        bool nfc_ready = false;
+        if (board_.nfc() != nullptr) {
+            error = board_.nfc()->WriteUriNdef("http://192.168.4.1/");
+            nfc_ready = error == ESP_OK;
+            if (!nfc_ready) {
+                ESP_LOGE(kTag, "NFC upload URL write failed: %s",
+                         esp_err_to_name(error));
+            }
+        }
+        error = ui_.ShowImageUpload(ssid, password, nfc_ready);
+        if (error != ESP_OK) {
+            ESP_LOGE(kTag, "upload screen failed: %s", esp_err_to_name(error));
+            const esp_err_t stop = zectrix_wifi_image_stop();
+            if (stop != ESP_OK) {
+                ESP_LOGE(kTag, "upload stop failed: %s", esp_err_to_name(stop));
+            }
+            uint8_t* queued = nullptr;
+            if (zectrix_wifi_image_take(&queued)) {
+                heap_caps_free(queued);
+                zectrix_wifi_image_complete(error);
+            }
+            return ControlResult::kBack;
+        }
+        ControlResult result = ControlResult::kBack;
+        while (true) {
+            ProcessImageUpload();
+            ZectrixButtonEvent event;
+            if (!board_.WaitButton(&event, pdMS_TO_TICKS(150))) continue;
+            if (event.button == ZectrixButton::kDown &&
+                event.action == ZectrixButtonAction::kLongPress) {
+                result = ControlResult::kShutdown;
+                break;
+            }
+            if (event.button == ZectrixButton::kOk &&
+                event.action == ZectrixButtonAction::kLongPress) {
+                break;
+            }
+        }
+        error = zectrix_wifi_image_stop();
+        ProcessImageUpload();
+        if (error != ESP_OK) {
+            ShowImageError("UPLOAD STOP FAILED", error);
+            const ControlResult pause = Wait(pdMS_TO_TICKS(2500), true);
+            if (pause == ControlResult::kShutdown) result = pause;
+        }
+        return result;
+    }
+
+    ControlResult RunSavedImage() {
+        auto* image = static_cast<uint8_t*>(
+            heap_caps_malloc(ZECTRIX_EPD_4BPP_FRAME_BYTES,
+                             MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (image == nullptr) {
+            ShowImageError("IMAGE LOAD FAILED", ESP_ERR_NO_MEM);
+            return Wait(portMAX_DELAY, false);
+        }
+        esp_err_t error = LoadImage(image, ZECTRIX_EPD_4BPP_FRAME_BYTES);
+        if (error == ESP_OK) error = ShowGrayImage(image);
+        heap_caps_free(image);
+        if (error != ESP_OK) ShowImageError("IMAGE LOAD FAILED", error);
+        return Wait(portMAX_DELAY, false);
     }
 
     SceneResult RunLighthouse() {

@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "qrcodegen.h"
 
 namespace {
 
@@ -27,12 +29,12 @@ constexpr std::array<const char*, 7> kTestShortNames = {
     "RF", "AUDIO", "RTC", "PWR", "LED", "KEYS", "NFC"};
 
 void DrawFittedText(ZectrixCanvas& canvas, int x, int y, const char* text,
-                    int max_width) {
+                    int max_width, bool inverted = false) {
     if (text == nullptr || max_width <= 0) {
         return;
     }
     if (canvas.TextWidth(text) <= max_width) {
-        canvas.Text(x, y, text);
+        canvas.Text(x, y, text, 1, inverted);
         return;
     }
 
@@ -49,7 +51,17 @@ void DrawFittedText(ZectrixCanvas& canvas, int x, int y, const char* text,
         --length;
     }
     std::memcpy(fitted + length, kEllipsis, sizeof(kEllipsis));
-    canvas.Text(x, y, fitted);
+    canvas.Text(x, y, fitted, 1, inverted);
+}
+
+void AppendWifiQrField(std::string& payload, const char* value) {
+    for (const char* p = value; *p != '\0'; ++p) {
+        if (*p == '\\' || *p == ';' || *p == ',' || *p == ':' ||
+            *p == '"') {
+            payload += '\\';
+        }
+        payload += *p;
+    }
 }
 
 }  // namespace
@@ -57,9 +69,9 @@ void DrawFittedText(ZectrixCanvas& canvas, int x, int y, const char* text,
 void ZectrixDemoUi::DrawFrame(const char* title, const char* footer) {
     canvas_.Clear();
     canvas_.FillRect(0, 0, 400, kHeaderHeight, true);
-    canvas_.Text(10, 10, title, 1, true);
+    DrawFittedText(canvas_, 10, 10, title, 380, true);
     canvas_.Line(0, 269, 399, 269);
-    canvas_.Text(8, 277, footer, 1);
+    DrawFittedText(canvas_, 8, 277, footer, 384);
 }
 
 esp_err_t ZectrixDemoUi::ShowSplash() {
@@ -81,20 +93,78 @@ esp_err_t ZectrixDemoUi::ShowMenu(const char* title,
                                   bool full_refresh) {
     DrawFrame(title, footer);
     constexpr int row_height = 42;
-    const int start_y = 46;
-    for (size_t i = 0; i < count; ++i) {
-        const int y = start_y + static_cast<int>(i) * row_height;
+    constexpr int start_y = 46;
+    constexpr size_t visible_rows = 5;
+    const size_t first = selected < count && selected >= visible_rows
+                             ? selected - visible_rows + 1
+                             : 0;
+    const size_t visible_count = std::min(count - first, visible_rows);
+    for (size_t row = 0; row < visible_count; ++row) {
+        const size_t i = first + row;
+        const int y = start_y + static_cast<int>(row) * row_height;
         const bool active = i == selected;
         if (active) {
             canvas_.FillRect(16, y, 368, 34, true);
-            canvas_.Text(28, y + 9, items[i], 1, true);
         } else {
             canvas_.Rect(16, y, 368, 34);
-            canvas_.Text(28, y + 9, items[i]);
         }
+        DrawFittedText(canvas_, 28, y + 9, items[i], 344, active);
+    }
+    if (first > 0) {
+        canvas_.Text(388, start_y, "^");
+    }
+    if (first + visible_count < count) {
+        canvas_.Text(388, start_y + 4 * row_height + 18, "v");
     }
     return full_refresh ? RefreshFull()
                         : RefreshPartial({0, 36, 400, 234});
+}
+
+esp_err_t ZectrixDemoUi::ShowImageUpload(const char* ssid,
+                                         const char* password,
+                                         bool nfc_ready) {
+    if (ssid == nullptr || password == nullptr) return ESP_ERR_INVALID_ARG;
+
+    std::string payload = "WIFI:T:WPA;S:";
+    AppendWifiQrField(payload, ssid);
+    payload += ";P:";
+    AppendWifiQrField(payload, password);
+    payload += ";;";
+
+    constexpr int max_version = 6;
+    std::array<uint8_t, qrcodegen_BUFFER_LEN_FOR_VERSION(max_version)> qr = {};
+    std::array<uint8_t, qrcodegen_BUFFER_LEN_FOR_VERSION(max_version)> temp = {};
+    // The component's convenience API logs the encoded text, including passwords.
+    if (!qrcodegen_encodeText(payload.c_str(), temp.data(), qr.data(),
+                              qrcodegen_Ecc_MEDIUM, qrcodegen_VERSION_MIN,
+                              max_version, qrcodegen_Mask_AUTO, true)) {
+        return ESP_FAIL;
+    }
+
+    DrawFrame("UPLOAD IMAGE", "Hold OK Back  Hold DOWN Off");
+    const int size = qrcodegen_getSize(qr.data());
+    constexpr int quiet_zone = 4;
+    constexpr int area = 220;
+    const int scale = area / (size + quiet_zone * 2);
+    const int origin_x = 8 + (area - size * scale) / 2;
+    const int origin_y = 42 + (area - size * scale) / 2;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            if (qrcodegen_getModule(qr.data(), x, y)) {
+                canvas_.FillRect(origin_x + x * scale, origin_y + y * scale,
+                                 scale, scale, true);
+            }
+        }
+    }
+    canvas_.Text(232, 51, "SCAN TO JOIN");
+    canvas_.Text(232, 83, "SSID:");
+    DrawFittedText(canvas_, 232, 103, ssid, 160);
+    canvas_.Text(232, 133, "PASSWORD:");
+    DrawFittedText(canvas_, 232, 153, password, 160);
+    canvas_.Text(232, 183, "THEN TAP NFC");
+    canvas_.Text(232, 205, nfc_ready ? "NFC: READY" : "NFC: USE URL");
+    canvas_.Text(232, 237, "192.168.4.1");
+    return RefreshFull();
 }
 
 esp_err_t ZectrixDemoUi::ShowSceneInfo(const char* title, const char* mode,

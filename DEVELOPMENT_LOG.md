@@ -8,6 +8,29 @@
 - 顯示器：4.2 吋、400 x 300、SSD2683
 - 本紀錄建立日期：2026-12-10
 
+## 2026-12-11 目前環境
+
+目前工作區是 `D:\workspace_local\zectrix-note4-haha`；以下原紀錄中的
+`C:\zectrix-note4-build` 與 `C:\Users\devil` 是另一個環境的歷史路徑。
+
+- EIM CLI 與 ESP-IDF 5.4.2 已安裝，ESP-IDF 位於 `C:\Users\cyenm\esp\v5.4.2\esp-idf`。
+- EIM 設定檔位於 `C:\Users\cyenm\.espressif\tools`，工具鏈位於 `C:\Espressif\tools`。
+- EIM 的解壓錯誤造成 Xtensa 與 RISC-V 編譯器缺檔，已使用雜湊驗證的官方封存檔修復。
+- CMake 路徑已加入目前 Windows 使用者的 PATH；新終端機才會自動載入。
+- 已在目前工作區完成建置，產物為 `build\zectrix_epd_demo.bin`，並燒錄至 COM7 裝置。
+- EIM 啟動時可能出現 PowerShell Security 模組的 Proxy 警告，但此次建置成功。
+
+在目前工作區開啟新的 PowerShell，使用：
+
+```powershell
+$env:PYTHONUTF8 = '1'
+$env:CCACHE_DISABLE = '1'
+eim run --esp-idf-json-path "$env:USERPROFILE\.espressif\tools" --do-not-track true "idf.py build" v5.4.2
+```
+
+使用既有終端機時，若找不到 `eim` 或 CMake，請重新開啟終端機。
+燒錄前仍須重新確認裝置型號及 COM 埠。
+
 ## 已完成
 
 1. 將公開參考 Demo 下載至目前 VS Code 工作區。

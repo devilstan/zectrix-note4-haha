@@ -1,4 +1,4 @@
-idf_component_register(SRCS "app_main.cc"
+idf_component_register(SRCS "app_main.cc" "image_store.cc"
                        REQUIRES
                        zectrix_board
                        zectrix_demo_ui
@@ -6,6 +6,8 @@ idf_component_register(SRCS "app_main.cc"
                        zectrix_self_test
                        zectrix_wifi_setup
                        esp_timer
+                       esp_partition
+                       esp_rom
                        heap
                        spi_flash
                        EMBED_FILES

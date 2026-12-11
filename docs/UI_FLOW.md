@@ -21,6 +21,20 @@ The home menu contains:
 3. **HARDWARE TESTS** — run all tests or choose one test.
 4. **DEVICE INFO** — live board and power information.
 5. **ABOUT & LICENSE** — project ownership and license.
+6. **CLEAR WI-FI SETUP** — clear saved Wi-Fi credentials after confirmation.
+7. **UPLOAD IMAGE** — enable a temporary image-upload access point.
+8. **SAVED IMAGE** — display the latest successfully saved image.
+
+Menus show up to five rows at a time; the list scrolls to keep the selection
+visible. Indicators at the right edge show when more items are above or below.
+
+On the initial Wi-Fi setup screen, holding OK skips setup and opens the home
+menu. Image-upload mode displays a Wi-Fi QR code and temporary access-point
+password, writes the upload URL to NFC and accepts a 400 × 300, 16-gray image
+from the browser.
+The image is saved before the display is updated. Hold OK to stop the upload
+portal and return; hold DOWN to shut down. Upload failures are reported on the
+device and in the browser.
 
 After 15 seconds of home-screen inactivity, Auto Showcase starts. Any click
 leaves the unattended sequence at the next safe point.
