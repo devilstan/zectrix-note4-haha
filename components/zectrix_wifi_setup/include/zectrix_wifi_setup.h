@@ -7,7 +7,8 @@
 #include "esp_err.h"
 
 esp_err_t zectrix_wifi_setup_start(bool* connected, char* setup_ssid,
-                                   size_t setup_ssid_size);
+                                   size_t setup_ssid_size,
+                                   const char** setup_password);
 bool zectrix_wifi_setup_phone_connected(void);
 esp_err_t zectrix_wifi_setup_clear_credentials(void);
 

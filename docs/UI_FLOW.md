@@ -28,8 +28,10 @@ The home menu contains:
 Menus show up to five rows at a time; the list scrolls to keep the selection
 visible. Indicators at the right edge show when more items are above or below.
 
-On the initial Wi-Fi setup screen, holding OK skips setup and opens the home
-menu. Image-upload mode displays a Wi-Fi QR code and temporary access-point
+The initial Wi-Fi setup screen displays a Wi-Fi QR code, access-point
+credentials and the setup URL for `ZECTRIX-XXXX`. Holding OK skips setup and
+opens the home menu. Image-upload mode uses the distinct `ZECTRIX-UP-XXXX`
+network and displays a Wi-Fi QR code and temporary access-point
 password, writes the upload URL to NFC and accepts a 400 × 300, 16-gray image
 from the browser.
 The image is saved before the display is updated. Hold OK to stop the upload

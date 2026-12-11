@@ -36,6 +36,12 @@ Exit the monitor with `Ctrl+]`.
 
 ## 4. First run
 
+If the device has no saved Wi-Fi connection, scan the setup screen's Wi-Fi QR
+code and confirm joining its `ZECTRIX-XXXX` network. Alternatively, connect
+using the displayed SSID and password. Open `http://192.168.4.1/` if the setup
+page does not appear automatically, then select the home Wi-Fi and enter its
+password. Hold OK to skip setup or hold DOWN to shut down.
+
 After the splash screen, use UP/DOWN to move and OK to select. If no key is
 pressed for 15 seconds, Auto Showcase begins. Hold OK for 1.5 seconds to
 return. Hold DOWN for 3 seconds from any normal screen to clear the e-paper and
@@ -89,7 +95,7 @@ this feature. In the home menu select **UPLOAD IMAGE**. If the device is waiting
 for Wi-Fi setup, hold OK to skip it and reach the home menu.
 
 1. Scan the Wi-Fi QR code with the phone's camera and confirm joining the
-   network. Alternatively, connect to the displayed `ZECTRIX-XXXX` network
+   network. Alternatively, connect to the displayed `ZECTRIX-UP-XXXX` network
    using the password shown. A new password is generated for each session.
 2. Tap the device's NFC tag to open the upload URL, or open
    `http://192.168.4.1/` in the phone browser. NFC does not join Wi-Fi

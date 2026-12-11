@@ -120,9 +120,18 @@ esp_err_t ZectrixDemoUi::ShowMenu(const char* title,
                         : RefreshPartial({0, 36, 400, 234});
 }
 
+esp_err_t ZectrixDemoUi::ShowWifiSetup(const char* ssid, const char* password) {
+    return ShowWifiPortal(ssid, password, false, false);
+}
+
 esp_err_t ZectrixDemoUi::ShowImageUpload(const char* ssid,
                                          const char* password,
                                          bool nfc_ready) {
+    return ShowWifiPortal(ssid, password, true, nfc_ready);
+}
+
+esp_err_t ZectrixDemoUi::ShowWifiPortal(const char* ssid, const char* password,
+                                        bool image_upload, bool nfc_ready) {
     if (ssid == nullptr || password == nullptr) return ESP_ERR_INVALID_ARG;
 
     std::string payload = "WIFI:T:WPA;S:";
@@ -141,7 +150,9 @@ esp_err_t ZectrixDemoUi::ShowImageUpload(const char* ssid,
         return ESP_FAIL;
     }
 
-    DrawFrame("UPLOAD IMAGE", "Hold OK Back  Hold DOWN Off");
+    DrawFrame(image_upload ? "UPLOAD IMAGE" : "WI-FI SETUP",
+              image_upload ? "Hold OK Back  Hold DOWN Off"
+                           : "Hold OK Skip  Hold DOWN Off");
     const int size = qrcodegen_getSize(qr.data());
     constexpr int quiet_zone = 4;
     constexpr int area = 220;
@@ -161,8 +172,12 @@ esp_err_t ZectrixDemoUi::ShowImageUpload(const char* ssid,
     DrawFittedText(canvas_, 232, 103, ssid, 160);
     canvas_.Text(232, 133, "PASSWORD:");
     DrawFittedText(canvas_, 232, 153, password, 160);
-    canvas_.Text(232, 183, "THEN TAP NFC");
-    canvas_.Text(232, 205, nfc_ready ? "NFC: READY" : "NFC: USE URL");
+    if (image_upload) {
+        canvas_.Text(232, 183, "THEN TAP NFC");
+        canvas_.Text(232, 205, nfc_ready ? "NFC: READY" : "NFC: USE URL");
+    } else {
+        canvas_.Text(232, 183, "THEN OPEN URL");
+    }
     canvas_.Text(232, 237, "192.168.4.1");
     return RefreshFull();
 }

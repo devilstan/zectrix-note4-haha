@@ -20,6 +20,7 @@ public:
     esp_err_t ShowMenu(const char* title, const char* const* items,
                        size_t count, size_t selected, const char* footer,
                        bool full_refresh);
+    esp_err_t ShowWifiSetup(const char* ssid, const char* password);
     esp_err_t ShowImageUpload(const char* ssid, const char* password,
                               bool nfc_ready);
     esp_err_t ShowSceneInfo(const char* title, const char* mode,
@@ -51,6 +52,8 @@ public:
 
 private:
     void DrawFrame(const char* title, const char* footer);
+    esp_err_t ShowWifiPortal(const char* ssid, const char* password,
+                             bool image_upload, bool nfc_ready);
     void DrawTestStrip(
         ZectrixTestId current,
         const std::array<ZectrixTestState,

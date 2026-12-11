@@ -93,22 +93,14 @@ public:
 
         bool wifi_connected = false;
         char setup_ssid[33] = {};
+        const char* setup_password = nullptr;
         const esp_err_t wifi_error = zectrix_wifi_setup_start(
-            &wifi_connected, setup_ssid, sizeof(setup_ssid));
+            &wifi_connected, setup_ssid, sizeof(setup_ssid), &setup_password);
         if (wifi_error != ESP_OK) {
             ESP_LOGE(kTag, "Wi-Fi startup failed: %s",
                      esp_err_to_name(wifi_error));
         } else if (!wifi_connected) {
-            static constexpr const char* kSetupItems[] = {
-                "SSID: %s", "PASS: zectrix-setup", "URL: 192.168.4.1"};
-            char ssid_line[40] = {};
-            std::snprintf(ssid_line, sizeof(ssid_line), "SSID: %s", setup_ssid);
-            const char* setup_items[] = {
-                ssid_line, kSetupItems[1], kSetupItems[2]};
-            size_t selected = 0;
-            ESP_ERROR_CHECK(ui_.ShowMenu(
-                "WI-FI SETUP", setup_items, std::size(setup_items), selected,
-                "Hold OK Skip  Hold DOWN Off", true));
+            ESP_ERROR_CHECK(ui_.ShowWifiSetup(setup_ssid, setup_password));
             while (!zectrix_wifi_setup_phone_connected()) {
                 ZectrixButtonEvent event;
                 if (board_.WaitButton(&event, pdMS_TO_TICKS(250))) {

@@ -692,20 +692,26 @@ esp_err_t PortalHandler(httpd_req_t* request) {
     return RedirectHandler(request);
 }
 
-esp_err_t StartSetupAccessPoint(char* setup_ssid, size_t setup_ssid_size,
-                                 const char* password) {
+esp_err_t FormatAccessPointSsid(char* ssid, size_t ssid_size,
+                                const char* prefix) {
     uint8_t mac[6] = {};
-    esp_err_t error = esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+    const esp_err_t error = esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
     if (error != ESP_OK) return error;
-    std::snprintf(setup_ssid, setup_ssid_size, "ZECTRIX-%02X%02X",
-                  mac[4], mac[5]);
+    const int length = std::snprintf(ssid, ssid_size, "%s%02X%02X", prefix,
+                                     mac[4], mac[5]);
+    if (length < 0 || static_cast<size_t>(length) >= ssid_size) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    return ESP_OK;
+}
 
+esp_err_t StartSetupAccessPoint(const char* ssid, const char* password) {
     wifi_config_t ap_config = {};
     std::snprintf(reinterpret_cast<char*>(ap_config.ap.ssid),
-                  sizeof(ap_config.ap.ssid), "%s", setup_ssid);
+                  sizeof(ap_config.ap.ssid), "%s", ssid);
     std::snprintf(reinterpret_cast<char*>(ap_config.ap.password),
                   sizeof(ap_config.ap.password), "%s", password);
-    ap_config.ap.ssid_len = std::strlen(setup_ssid);
+    ap_config.ap.ssid_len = std::strlen(ssid);
     ap_config.ap.channel = 1;
     ap_config.ap.max_connection = 4;
     ap_config.ap.authmode = WIFI_AUTH_WPA2_PSK;
@@ -713,7 +719,7 @@ esp_err_t StartSetupAccessPoint(char* setup_ssid, size_t setup_ssid_size,
     esp_netif_dns_info_t dns_info = {};
     dns_info.ip.type = IPADDR_TYPE_V4;
     dns_info.ip.u_addr.ip4.addr = htonl(0xC0A80401);
-    error = esp_netif_set_dns_info(s_ap_netif, ESP_NETIF_DNS_MAIN, &dns_info);
+    esp_err_t error = esp_netif_set_dns_info(s_ap_netif, ESP_NETIF_DNS_MAIN, &dns_info);
     if (error != ESP_OK) return error;
     error = esp_netif_dhcps_option(
         s_ap_netif, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER,
@@ -759,21 +765,23 @@ esp_err_t StartSetupAccessPoint(char* setup_ssid, size_t setup_ssid_size,
     portal_route.handler = PortalHandler;
     error = httpd_register_uri_handler(s_http_server, &portal_route);
     if (error != ESP_OK) return error;
-    ESP_LOGI(kTag, "Setup AP started: SSID=%s, URL=http://192.168.4.1",
-             setup_ssid);
+    ESP_LOGI(kTag, "Portal AP started: SSID=%s, URL=http://192.168.4.1",
+             ssid);
     return ESP_OK;
 }
 
 }  // namespace
 
 esp_err_t zectrix_wifi_setup_start(bool* connected, char* setup_ssid,
-                                   size_t setup_ssid_size) {
+                                   size_t setup_ssid_size,
+                                   const char** setup_password) {
     if (connected == nullptr || setup_ssid == nullptr ||
-        setup_ssid_size == 0) {
+        setup_ssid_size == 0 || setup_password == nullptr) {
         return ESP_ERR_INVALID_ARG;
     }
     *connected = false;
     setup_ssid[0] = '\0';
+    *setup_password = nullptr;
     esp_err_t error = InitializeWifi();
     if (error != ESP_OK) return error;
 
@@ -787,7 +795,9 @@ esp_err_t zectrix_wifi_setup_start(bool* connected, char* setup_ssid,
         esp_wifi_stop();
         s_wifi_started = false;
     }
-    error = StartSetupAccessPoint(setup_ssid, setup_ssid_size, kSetupPassword);
+    error = FormatAccessPointSsid(setup_ssid, setup_ssid_size, "ZECTRIX-");
+    if (error == ESP_OK) error = StartSetupAccessPoint(setup_ssid, kSetupPassword);
+    if (error == ESP_OK) *setup_password = kSetupPassword;
     if (error != ESP_OK) {
         const esp_err_t stop_error = zectrix_wifi_image_stop();
         if (stop_error != ESP_OK) {
@@ -861,7 +871,7 @@ esp_err_t zectrix_wifi_image_stop(void) {
 
 esp_err_t zectrix_wifi_image_start(char* ssid, size_t ssid_size,
                                     char* password, size_t password_size) {
-    if (ssid == nullptr || ssid_size < 13 ||
+    if (ssid == nullptr || ssid_size < sizeof("ZECTRIX-UP-FFFF") ||
         password == nullptr || password_size < 17) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -875,10 +885,8 @@ esp_err_t zectrix_wifi_image_start(char* ssid, size_t ssid_size,
         if (s_image_queue == nullptr) return ESP_ERR_NO_MEM;
     }
     if (uxQueueMessagesWaiting(s_image_queue) != 0) return ESP_ERR_INVALID_STATE;
-    uint8_t mac[6] = {};
-    esp_err_t error = esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+    esp_err_t error = FormatAccessPointSsid(ssid, ssid_size, "ZECTRIX-UP-");
     if (error != ESP_OK) return error;
-    std::snprintf(ssid, ssid_size, "ZECTRIX-%02X%02X", mac[4], mac[5]);
     if (!s_wifi_started) {
         error = esp_wifi_set_mode(WIFI_MODE_STA);
         if (error == ESP_OK) error = esp_wifi_start();
@@ -893,11 +901,14 @@ esp_err_t zectrix_wifi_image_start(char* ssid, size_t ssid_size,
     s_image_error.store(ESP_OK);
     s_image_state.store(ImageState::kIdle);
     if (s_http_server == nullptr) {
-        error = StartSetupAccessPoint(ssid, ssid_size, password);
+        error = StartSetupAccessPoint(ssid, password);
     } else {
         wifi_config_t config = {};
         error = esp_wifi_get_config(WIFI_IF_AP, &config);
         if (error == ESP_OK) {
+            std::snprintf(reinterpret_cast<char*>(config.ap.ssid),
+                          sizeof(config.ap.ssid), "%s", ssid);
+            config.ap.ssid_len = std::strlen(ssid);
             std::snprintf(reinterpret_cast<char*>(config.ap.password),
                           sizeof(config.ap.password), "%s", password);
             error = esp_wifi_set_config(WIFI_IF_AP, &config);
